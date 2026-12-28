@@ -1,11 +1,54 @@
 ---
-import Welcome from '../components/Welcome.astro';
-import Layout from '../layouts/Layout.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ArticleCard from '../components/ArticleCard.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { projects, githubProfileUrl } from '../data/home';
+import { getSortedPosts, sitePath } from '../lib/blog';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const featuredArticles = (await getSortedPosts()).slice(0, 4);
 ---
+<BaseLayout title="My Blog | 个人技术博客" description="记录 C++、人工智能、计算机基础和项目实践的个人技术博客。">
+  <section class="hero shell" id="home" aria-labelledby="hero-title">
+    <div class="hero-copy" id="about">
+      <p class="eyebrow"><span class="eyebrow-line"></span> PERSONAL TECH BLOG</p>
+      <h1 id="hero-title">记录技术，分享思考。</h1>
+      <p class="hero-subtitle">在代码与探索中持续成长。</p>
+      <p class="hero-description">记录 C++、人工智能、计算机基础和项目实践。</p>
+      {githubProfileUrl
+        ? <a class="profile-link" href={githubProfileUrl}>GitHub 个人主页 ↗</a>
+        : <span class="profile-link unavailable">GitHub 个人主页待补充</span>}
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="art-top"><span class="art-dots"><i></i><i></i><i></i></span><span>notes.cpp</span></div>
+      <div class="art-code">
+        <span class="code-line"><b>01</b><span><em>namespace</em> blog {`{`}</span></span>
+        <span class="code-line"><b>02</b><span>&nbsp; <em>auto</em> focus =</span></span>
+        <span class="code-line"><b>03</b><span>&nbsp;&nbsp; <strong>"learn"</strong>;</span></span>
+        <span class="code-line"><b>04</b><span>{`}`}</span></span>
+      </div>
+      <div class="art-footer"><span>●</span> FIELD NOTES</div>
+    </div>
+  </section>
 
-<Layout>
-	<Welcome />
-</Layout>
+  <div class="section-divider shell"></div>
+
+  <section class="content-section shell" id="articles" aria-labelledby="articles-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">01 / WRITING</p><h2 id="articles-title">精选文章</h2></div>
+      <a class="text-link" href={sitePath('blog/')}>查看全部文章 →</a>
+    </div>
+    <div class="article-grid">
+      {featuredArticles.map((article) => <ArticleCard article={article} />)}
+    </div>
+  </section>
+
+  <section class="content-section shell projects-section" id="projects" aria-labelledby="projects-title">
+    <div class="section-heading">
+      <div><p class="section-kicker">02 / PROJECTS</p><h2 id="projects-title">项目展示</h2></div>
+      <p class="section-note">演示项目</p>
+    </div>
+    <div class="project-grid">
+      {projects.map((project) => <ProjectCard project={project} />)}
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,80 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { sitePath } from '../lib/blog';
+---
+<BaseLayout title="搜索文章 | My Blog" description="搜索博客文章的标题、摘要和标签。">
+  <section class="shell blog-index search-page" aria-labelledby="search-title">
+    <p class="section-kicker">WRITING / SEARCH</p>
+    <h1 id="search-title">搜索文章</h1>
+    <p class="page-intro">按标题、摘要或标签查找文章。</p>
+    <div data-search data-index-url={sitePath('search-index.json')}>
+      <label for="search-input">搜索关键词</label>
+      <div class="search-controls">
+        <input id="search-input" type="search" placeholder="例如 C++、RAG" autocomplete="off" />
+        <button type="button" data-clear-search>清空</button>
+      </div>
+      <p class="search-status" role="status" aria-live="polite"></p>
+      <ul class="search-results"></ul>
+      <noscript>搜索需要 JavaScript。你仍可浏览<a href={sitePath('blog/')}>全部文章</a>。</noscript>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  interface SearchEntry {
+    title: string;
+    description: string;
+    category: string;
+    tags: string[];
+    url: string;
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-search]');
+  const input = document.querySelector<HTMLInputElement>('#search-input');
+  const clear = document.querySelector<HTMLButtonElement>('[data-clear-search]');
+  const status = document.querySelector<HTMLElement>('.search-status');
+  const results = document.querySelector<HTMLUListElement>('.search-results');
+  let entries: SearchEntry[] = [];
+
+  function update() {
+    if (!input || !status || !results) return;
+    const query = input.value.trim().toLocaleLowerCase();
+    results.replaceChildren();
+    if (!query) {
+      status.textContent = '输入关键词开始搜索。';
+      return;
+    }
+    const matches = entries.filter((entry) =>
+      [entry.title, entry.description, ...entry.tags].some((text) =>
+        text.toLocaleLowerCase().includes(query)
+      )
+    );
+    status.textContent = matches.length ? `找到 ${matches.length} 篇文章。` : '没有匹配的文章，请尝试其他关键词。';
+    for (const entry of matches) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = entry.url;
+      link.textContent = entry.title;
+      const description = document.createElement('p');
+      description.textContent = entry.description;
+      item.append(link, description);
+      results.append(item);
+    }
+  }
+
+  if (root?.dataset.indexUrl && input && clear && status) {
+    status.textContent = '正在加载文章索引…';
+    input.disabled = true;
+    clear.disabled = true;
+    fetch(root.dataset.indexUrl).then((response) => {
+      if (!response.ok) throw new Error('Index unavailable');
+      return response.json() as Promise<SearchEntry[]>;
+    }).then((data) => {
+      entries = data;
+      input.disabled = false;
+      clear.disabled = false;
+      input.addEventListener('input', update);
+      clear.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
+      update();
+    }).catch(() => { status.textContent = '文章索引加载失败，请刷新页面重试。'; });
+  }
+</script>

@@ -1,0 +1,28 @@
+---
+import { sitePath } from '../lib/blog';
+import ThemeToggle from './ThemeToggle.astro';
+
+const links = [
+  { label: '首页', href: sitePath('#home') },
+  { label: '文章', href: sitePath('blog/') },
+  { label: '项目', href: sitePath('#projects') },
+  { label: '关于', href: sitePath('#about') },
+  { label: '搜索', href: sitePath('search/') },
+];
+---
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="brand" href={sitePath('#home')} aria-label="My Blog，返回首页">
+      <span class="brand-mark" aria-hidden="true">&lt;/&gt;</span>
+      <span>My Blog</span>
+    </a>
+    <div class="header-tools">
+      <nav aria-label="主导航">
+        <ul class="nav-list">
+          {links.map(({ label, href }) => <li><a href={href}>{label}</a></li>)}
+        </ul>
+      </nav>
+      <ThemeToggle />
+    </div>
+  </div>
+</header>

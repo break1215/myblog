@@ -1,0 +1,110 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getSortedPosts, type BlogEntry, dateTime, formatDate, sitePath, postPath } from '../../lib/blog';
+
+export async function getStaticPaths() {
+  const posts = await getSortedPosts();
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      previous: posts[index + 1] && { id: posts[index + 1].id, title: posts[index + 1].data.title },
+      next: posts[index - 1] && { id: posts[index - 1].id, title: posts[index - 1].data.title },
+    },
+  }));
+}
+
+interface PostLink { id: string; title: string }
+interface Props { post: BlogEntry; previous?: PostLink; next?: PostLink }
+const { post, previous, next } = Astro.props;
+const { Content, headings } = await render(post);
+const toc = headings.filter(({ depth }) => depth === 2 || depth === 3);
+const { title, description, pubDate, category, tags } = post.data;
+---
+<BaseLayout title={`${title} | My Blog`} description={description} type="article">
+  <article class="reading-shell">
+    <a class="back-link" href={sitePath('blog/')}>← 全部文章</a>
+    <header class="article-header">
+      <div class="card-meta">
+        <span class="category">{category}</span>
+        <time datetime={dateTime(pubDate)}>{formatDate(pubDate)}</time>
+      </div>
+      <h1>{title}</h1>
+      <p class="page-intro">{description}</p>
+      <ul class="tag-list" aria-label="标签">{tags.map((tag) => <li>{tag}</li>)}</ul>
+    </header>
+    {toc.length > 0 && <nav class="toc" aria-label="文章目录">
+      <h2>文章目录</h2>
+      <ol>{toc.map(({ depth, slug, text }) => <li class:list={{ 'toc-sub': depth === 3 }}>
+        <a href={`#${slug}`}>{text}</a>
+      </li>)}</ol>
+    </nav>}
+    <div class="prose"><Content /></div>
+    <nav class="post-navigation" aria-label="相邻文章">
+      {previous && <a href={postPath(previous.id)}><span>上一篇</span>{previous.title}</a>}
+      {next && <a href={postPath(next.id)}><span>下一篇</span>{next.title}</a>}
+    </nav>
+    <a class="back-to-top" href="#page-top">↑ 返回顶部</a>
+  </article>
+</BaseLayout>
+
+<script>
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc a'));
+  const sections = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+  let scheduled = false;
+  function updateCurrent() {
+    let current = -1;
+    sections.forEach((section, index) => {
+      if (section && section.getBoundingClientRect().top <= 120) current = index;
+    });
+    links.forEach((link, index) => {
+      if (index === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    scheduled = false;
+  }
+  window.addEventListener('scroll', () => {
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(updateCurrent);
+    }
+  }, { passive: true });
+  updateCurrent();
+
+  document.querySelectorAll<HTMLPreElement>('.prose pre').forEach((pre) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'code-block';
+    pre.before(wrapper);
+    wrapper.append(pre);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy-code';
+    button.textContent = '复制代码';
+    wrapper.append(button);
+    let reset: ReturnType<typeof setTimeout>;
+    function copyWithSelection(text: string) {
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.append(field);
+      field.select();
+      const copied = document.execCommand('copy');
+      field.remove();
+      button.focus();
+      return copied;
+    }
+    button.addEventListener('click', async () => {
+      const text = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = '已复制';
+      } catch {
+        button.textContent = copyWithSelection(text) ? '已复制' : '复制失败，请手动选择';
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => { button.textContent = '复制代码'; }, 2500);
+    });
+  });
+</script>

@@ -1,0 +1,22 @@
+---
+import { type BlogEntry, dateTime, formatDate, postPath } from '../lib/blog';
+
+interface Props {
+  article: BlogEntry;
+  showTags?: boolean;
+}
+
+const { article, showTags = false } = Astro.props;
+const { title, description, pubDate, category, tags } = article.data;
+---
+<article class="article-card">
+  <div class="card-meta">
+    <span class="category">{category}</span>
+    <time datetime={dateTime(pubDate)}>{formatDate(pubDate)}</time>
+  </div>
+  <h3><a class="card-title-link" href={postPath(article.id)}>{title}</a></h3>
+  <p>{description}</p>
+  {showTags && <ul class="tag-list" aria-label="标签">
+    {tags.map((tag) => <li>{tag}</li>)}
+  </ul>}
+</article>

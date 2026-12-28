@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { sitePath } from '../lib/blog';
+---
+<BaseLayout title="页面未找到 | My Blog" description="所访问的页面不存在。" noindex>
+  <section class="shell not-found">
+    <p class="section-kicker">ERROR / 404</p>
+    <h1>页面未找到</h1>
+    <p class="page-intro">这个页面可能已移动，或链接地址有误。</p>
+    <div class="not-found-links">
+      <a href={sitePath('')}>返回首页</a>
+      <a href={sitePath('blog/')}>浏览文章</a>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,0 +1,10 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BlogListing from '../../components/BlogListing.astro';
+import { getSortedPosts } from '../../lib/blog';
+
+const posts = await getSortedPosts();
+---
+<BaseLayout title="文章 | My Blog" description="按分类浏览 C++、AI、计算机基础和项目实践技术文章。">
+  <BlogListing posts={posts} />
+</BaseLayout>

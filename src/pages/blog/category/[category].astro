@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import BlogListing from '../../../components/BlogListing.astro';
+import { getSortedPosts } from '../../../lib/blog';
+import { categories, categorySlugs, type BlogCategory } from '../../../types/blog';
+
+export function getStaticPaths() {
+  return categories.map((category) => ({
+    params: { category: categorySlugs[category] },
+    props: { category },
+  }));
+}
+
+interface Props { category: BlogCategory }
+const { category } = Astro.props;
+const posts = await getSortedPosts();
+---
+<BaseLayout title={`${category} 文章 | My Blog`} description={`浏览 ${category} 分类的技术文章。`}>
+  <BlogListing posts={posts} category={category} />
+</BaseLayout>

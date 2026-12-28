@@ -1,0 +1,58 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { sitePath } from '../lib/blog';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  type?: 'website' | 'article';
+  noindex?: boolean;
+}
+
+const { title, description, type = 'website', noindex = false } = Astro.props;
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        let mode = 'system';
+        try {
+          const saved = localStorage.getItem('blog-theme');
+          if (saved === 'light' || saved === 'dark') mode = saved;
+        } catch {}
+        root.dataset.themeMode = mode;
+        root.dataset.theme = mode === 'system'
+          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : mode;
+      })();
+    </script>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#171b22" media="(prefers-color-scheme: dark)" />
+    {noindex ? <meta name="robots" content="noindex" /> : canonical && <link rel="canonical" href={canonical.href} />}
+    {!noindex && <>
+      <meta property="og:type" content={type} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      {canonical && <meta property="og:url" content={canonical.href} />}
+      <meta property="og:site_name" content="My Blog" />
+      <meta property="og:locale" content="zh_CN" />
+    </>}
+    <link rel="alternate" type="application/rss+xml" title="My Blog RSS" href={sitePath('rss.xml')} />
+    <link rel="sitemap" href={sitePath('sitemap.xml')} />
+    <title>{title}</title>
+  </head>
+  <body id="page-top">
+    <a class="skip-link" href="#main-content">跳至正文</a>
+    <Header />
+    <main id="main-content"><slot /></main>
+    <Footer />
+  </body>
+</html>

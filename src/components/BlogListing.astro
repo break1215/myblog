@@ -1,0 +1,30 @@
+---
+import ArticleCard from './ArticleCard.astro';
+import { type BlogEntry, sitePath } from '../lib/blog';
+import { categories, categorySlugs, type BlogCategory } from '../types/blog';
+
+interface Props {
+  posts: BlogEntry[];
+  category?: BlogCategory;
+}
+
+const { posts, category } = Astro.props;
+const visible = category ? posts.filter((post) => post.data.category === category) : posts;
+---
+<section class="shell blog-index" aria-labelledby="blog-title">
+  <p class="section-kicker">WRITING / ARCHIVE</p>
+  <h1 id="blog-title">文章</h1>
+  <p class="page-intro">浏览技术笔记与项目实践。</p>
+  <nav class="category-filter" aria-label="按分类筛选">
+    <a href={sitePath('blog/')} aria-current={!category ? 'page' : undefined}>全部</a>
+    {categories.map((item) => <a
+      href={sitePath(`blog/category/${categorySlugs[item]}/`)}
+      aria-current={category === item ? 'page' : undefined}
+    >{item}</a>)}
+  </nav>
+  {visible.length
+    ? <div class="article-grid">{visible.map((article) => <ArticleCard article={article} showTags />)}</div>
+    : <p class="empty-state">{category
+      ? <>这个分类暂时没有文章。<a href={sitePath('blog/')}>查看全部文章</a></>
+      : '暂时还没有文章，敬请期待。'}</p>}
+</section>

@@ -1,0 +1,183 @@
+---
+export const prerender = false;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>本地 Markdown 导入</title>
+  </head>
+  <body>
+    <main>
+      <a href="/keystatic/">返回 Keystatic</a>
+      <h1>本地 Markdown 导入</h1>
+      <p>选择文章和配套图片，或选择包含它们的文件夹。检查引用后确认导入到本地博客。</p>
+      <div class="inputs">
+        <label>选择 Markdown 和图片
+          <input id="files" type="file" multiple accept=".md,.png,.jpg,.jpeg,.gif,.webp,.svg,.avif" />
+        </label>
+        <label>选择文件夹
+          <input id="folder" type="file" multiple webkitdirectory />
+        </label>
+      </div>
+      <button id="clear" type="button">取消选择</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section>
+        <h2>文件预览</h2>
+        <ul id="entries"></ul>
+      </section>
+      <button id="confirm-import" type="button" disabled>确认导入</button>
+    </main>
+    <script>
+      import { imageReferences } from './image-preview';
+      import { readJsonResponse } from './json-response';
+      const files = document.querySelector<HTMLInputElement>('#files')!;
+      const folder = document.querySelector<HTMLInputElement>('#folder')!;
+      const entries = document.querySelector<HTMLUListElement>('#entries')!;
+      const status = document.querySelector<HTMLElement>('#status')!;
+      const confirm = document.querySelector<HTMLButtonElement>('#confirm-import')!;
+      const clear = document.querySelector<HTMLButtonElement>('#clear')!;
+      let generation = 0;
+      let urls: string[] = [];
+      interface Plan { index: number; references: { url: string; fileIndex: number }[] }
+      let reviewed: { files: File[]; plans: Plan[] } | null = null;
+      function reset() {
+        generation++;
+        urls.forEach((url) => URL.revokeObjectURL(url));
+        urls = [];
+        entries.replaceChildren();
+        status.textContent = '';
+        reviewed = null;
+        confirm.disabled = true;
+      }
+      async function preview(selection: FileList | null) {
+        reset();
+        const current = generation;
+        const chosen = Array.from(selection ?? []);
+        let articles = 0;
+        let images = 0;
+        let canImport = true;
+        const plans: Plan[] = [];
+        const names = new Set<string>();
+        for (const file of chosen) {
+          if (current !== generation) return;
+          const item = document.createElement('li');
+          const name = document.createElement('strong');
+          name.textContent = file.webkitRelativePath || file.name;
+          item.append(name);
+          entries.append(item);
+          if (/\.md$/i.test(file.name)) {
+            articles++;
+            const detail = document.createElement('p');
+            detail.textContent = '正在读取文章信息…';
+            item.append(detail);
+            try {
+              const data = new FormData();
+              data.set('file', file, file.name);
+              data.set('action', 'preview');
+              const response = await fetch('/local-content/import.md', { method: 'POST', body: data });
+              const result = await readJsonResponse<{
+                title: string; category: string; pubDate: string; tags: string[];
+              }>(response);
+              if (current !== generation) return;
+              detail.textContent = result.title + ' · ' + result.category + ' · ' + result.pubDate + ' · ' + result.tags.join('、');
+              const references = await imageReferences(file, chosen);
+              if (current !== generation) return;
+              if (references.some((reference) => reference.state === 'missing' || reference.state === 'ambiguous')) {
+                canImport = false;
+              }
+              if (names.has(file.name)) {
+                canImport = false;
+                detail.textContent += ' · 所选文章文件名重复';
+              }
+              names.add(file.name);
+              plans.push({
+                index: chosen.indexOf(file),
+                references: references.flatMap((reference) =>
+                  reference.state === 'matched' && 'fileIndex' in reference
+                    ? [{ url: reference.url, fileIndex: reference.fileIndex }] : []),
+              });
+              if (references.length) {
+                const list = document.createElement('ul');
+                const labels = { matched: '已匹配', missing: '未找到所选图片', ambiguous: '存在多个同名图片', remote: '远程图片', site: '网站图片路径' };
+                for (const reference of references) {
+                  const entry = document.createElement('li');
+                  entry.textContent = reference.url + ' · ' + labels[reference.state];
+                  list.append(entry);
+                }
+                item.append(list);
+              }
+            } catch (error) {
+              canImport = false;
+              detail.textContent = error instanceof Error ? error.message : '无法预览文章信息。';
+            }
+          } else if (/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(file.name)) {
+            images++;
+            const image = document.createElement('img');
+            const url = URL.createObjectURL(file);
+            urls.push(url);
+            image.src = url;
+            image.alt = file.name;
+            item.append(image);
+          } else {
+            canImport = false;
+            const detail = document.createElement('p');
+            detail.textContent = '此文件不属于文章或支持的图片格式。';
+            item.append(detail);
+          }
+        }
+        if (current === generation) {
+          reviewed = canImport && plans.length ? { files: chosen, plans } : null;
+          confirm.disabled = !reviewed;
+          status.textContent = '已选择 ' + articles + ' 篇文章、' + images + ' 张图片。'
+            + (!canImport ? ' 存在未通过预览的文件，无法保存。' : '');
+        }
+      }
+      files.addEventListener('change', () => { folder.value = ''; void preview(files.files); });
+      folder.addEventListener('change', () => { files.value = ''; void preview(folder.files); });
+      clear.addEventListener('click', () => {
+        files.value = '';
+        folder.value = '';
+        reset();
+      });
+      confirm.addEventListener('click', async () => {
+        if (!reviewed) return;
+        const selection = reviewed;
+        confirm.disabled = true;
+        clear.disabled = true;
+        files.disabled = true;
+        folder.disabled = true;
+        try {
+          const data = new FormData();
+          selection.files.forEach((file) => data.append('files', file, file.name));
+          data.set('plans', JSON.stringify(selection.plans));
+          const response = await fetch('/local-content/batch-import', { method: 'POST', body: data });
+          const result = await readJsonResponse<{ articles: number; images: number }>(response);
+          status.textContent = '已保存 ' + result.articles + ' 篇文章、' + result.images + ' 张图片。';
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : '保存失败。';
+        } finally {
+          generation++;
+          reviewed = null;
+          files.value = '';
+          folder.value = '';
+          files.disabled = false;
+          folder.disabled = false;
+          clear.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
+<style>
+  body { margin: 0; font: 1rem/1.6 system-ui, sans-serif; color: #252b35; background: #f7f8fa; }
+  main { max-width: 46rem; margin: 3rem auto; padding: 1rem; overflow-wrap: anywhere; }
+  .inputs { display: grid; gap: 1rem; }
+  input { display: block; max-width: 100%; }
+  button { margin: .75rem 0; padding: .5rem 1rem; }
+  li { margin: .75rem 0; }
+  img { display: block; max-width: min(100%, 14rem); max-height: 10rem; object-fit: contain; }
+  a { color: #315c96; }
+  :focus-visible { outline: 2px solid #315c96; outline-offset: 2px; }
+</style>

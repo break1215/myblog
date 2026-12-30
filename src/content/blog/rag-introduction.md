@@ -1,11 +1,13 @@
 ---
-title: "RAG 检索增强生成技术简介"
-description: "介绍检索增强生成的基本流程，以及切分、检索和评估中的关键选择。"
-pubDate: "2025-03-08"
-category: "AI"
-tags: ["RAG", "大模型", "信息检索"]
+title: RAG 检索增强生成技术简介
+description: 介绍检索增强生成的基本流程，以及切分、检索和评估中的关键选择。
+pubDate: 2025-03-08
+category: AI
+tags:
+  - RAG
+  - 大模型
+  - 信息检索
 ---
-
 ## RAG 的基本思路
 
 检索增强生成（Retrieval-Augmented Generation）先从外部知识库检索与问题相关的材料，再将材料与问题一起交给语言模型生成回答。这让系统能够利用模型训练后更新的资料，也为答案提供可追溯的依据。

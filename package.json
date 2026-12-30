@@ -9,11 +9,30 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "images:check": "node scripts/manage-images.mjs check",
+    "images:refs": "node scripts/manage-images.mjs refs",
+    "images:delete": "node scripts/manage-images.mjs delete",
+    "images:test": "node --test scripts/tests/blog-images.test.mjs scripts/tests/markdown-images.test.mjs"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/react": "7.1.11",
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
-    "astro": "^7.5.2"
+    "@keystatic/astro": "6.0.0",
+    "@keystatic/core": "0.6.10",
+    "astro": "^7.5.2",
+    "fflate": "^0.8.4",
+    "mdast-util-to-markdown": "^2.2.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.6",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
   }
 }

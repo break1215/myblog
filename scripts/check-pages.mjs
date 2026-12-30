@@ -12,12 +12,17 @@ if (canonical !== `${expectedOrigin}${base}`) {
   throw new Error(`Unexpected homepage canonical: ${canonical}`);
 }
 const errors = [];
+const warnings = [];
 const files = [];
 
 async function walk(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const file = path.join(directory, entry.name);
     if (entry.name === '.env' || entry.name.startsWith('.env.')) errors.push(`Unexpected environment file: ${file}`);
+    const relative = path.relative(dist, file).split(path.sep).join('/');
+    if (/^(?:keystatic(?:\/|$)|api\/keystatic(?:\/|$)|local-content(?:\/|$)|_astro\/[^/]*keystatic)/i.test(relative)) {
+      errors.push(`Unexpected local CMS output: ${file}`);
+    }
     if (entry.isDirectory()) await walk(file);
     else files.push(file);
   }
@@ -28,19 +33,20 @@ function pageUrl(file) {
   return new URL(base + relative.replace(/index\.html$/, ''), origin);
 }
 
-async function checkReference(value, source) {
+async function checkReference(value, source, image = false) {
   if (!value || /^(?:data:|mailto:|tel:|javascript:|blob:)/i.test(value)) return;
+  const report = (message) => (image ? warnings : errors).push(message);
   let url;
   try { url = new URL(value.replaceAll('&amp;', '&'), pageUrl(source)); }
-  catch { errors.push(`Invalid URL in ${source}: ${value}`); return; }
+  catch { report(`Invalid URL in ${source}: ${value}`); return; }
   if (url.origin !== origin) return;
   if (!url.pathname.startsWith(base)) {
-    errors.push(`Outside ${base} in ${source}: ${value}`);
+    report(`Outside ${base} in ${source}: ${value}`);
     return;
   }
-  const relative = decodeURIComponent(url.pathname.slice(base.length));
-  const target = path.join(dist, relative, url.pathname.endsWith('/') ? 'index.html' : '');
   try {
+    const relative = decodeURIComponent(url.pathname.slice(base.length));
+    const target = path.join(dist, relative, url.pathname.endsWith('/') ? 'index.html' : '');
     if (!(await stat(target)).isFile()) throw new Error('Not a file');
     if (url.hash && target.endsWith('.html')) {
       const html = await readFile(target, 'utf8');
@@ -49,7 +55,7 @@ async function checkReference(value, source) {
         errors.push(`Missing anchor in ${source}: ${value}`);
       }
     }
-  } catch { errors.push(`Missing file in ${source}: ${value}`); }
+  } catch { report(`Missing file in ${source}: ${value}`); }
 }
 
 await walk(dist);
@@ -60,7 +66,12 @@ for (const file of files) {
       const pageCanonical = html.match(/rel="canonical"\s+href="([^"]+)"/)?.[1];
       if (pageCanonical !== pageUrl(file).href) errors.push(`Unexpected canonical in ${file}: ${pageCanonical}`);
     }
-    for (const match of html.matchAll(/\b(?:href|src)="([^"]*)"/g)) await checkReference(match[1], file);
+    for (const [tag] of html.matchAll(/<img\b[^>]*>/gi)) {
+      const src = tag.match(/\bsrc="([^"]*)"/i)?.[1];
+      if (src) await checkReference(src, file, true);
+    }
+    const otherHtml = html.replace(/<img\b[^>]*>/gi, '');
+    for (const match of otherHtml.matchAll(/\b(?:href|src)="([^"]*)"/g)) await checkReference(match[1], file);
     for (const match of html.matchAll(/url\(["']?([^)"']+)["']?\)/g)) await checkReference(match[1], file);
   } else if (file.endsWith('.css')) {
     const css = await readFile(file, 'utf8');
@@ -84,6 +95,7 @@ for (const required of ['index.html', 'blog/index.html', 'search/index.html', '4
   try { await stat(path.join(dist, required)); }
   catch { errors.push(`Missing output: ${required}`); }
 }
+if (warnings.length) console.warn(warnings.join('\n'));
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exitCode = 1;

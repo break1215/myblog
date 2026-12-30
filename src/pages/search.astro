@@ -14,6 +14,7 @@ import { sitePath } from '../lib/blog';
         <button type="button" data-clear-search>清空</button>
       </div>
       <p class="search-status" role="status" aria-live="polite"></p>
+      <button type="button" data-retry-search hidden>重新加载文章索引</button>
       <ul class="search-results"></ul>
       <noscript>搜索需要 JavaScript。你仍可浏览<a href={sitePath('blog/')}>全部文章</a>。</noscript>
     </div>
@@ -33,6 +34,7 @@ import { sitePath } from '../lib/blog';
   const clear = document.querySelector<HTMLButtonElement>('[data-clear-search]');
   const status = document.querySelector<HTMLElement>('.search-status');
   const results = document.querySelector<HTMLUListElement>('.search-results');
+  const retry = document.querySelector<HTMLButtonElement>('[data-retry-search]');
   let entries: SearchEntry[] = [];
 
   function update() {
@@ -61,20 +63,30 @@ import { sitePath } from '../lib/blog';
     }
   }
 
-  if (root?.dataset.indexUrl && input && clear && status) {
-    status.textContent = '正在加载文章索引…';
-    input.disabled = true;
-    clear.disabled = true;
-    fetch(root.dataset.indexUrl).then((response) => {
-      if (!response.ok) throw new Error('Index unavailable');
-      return response.json() as Promise<SearchEntry[]>;
-    }).then((data) => {
-      entries = data;
-      input.disabled = false;
-      clear.disabled = false;
-      input.addEventListener('input', update);
-      clear.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
-      update();
-    }).catch(() => { status.textContent = '文章索引加载失败，请刷新页面重试。'; });
+  if (root?.dataset.indexUrl && input && clear && status && retry) {
+    const indexUrl = root.dataset.indexUrl;
+    input.addEventListener('input', update);
+    clear.addEventListener('click', () => { input.value = ''; update(); input.focus(); });
+    async function loadIndex() {
+      status!.textContent = '正在加载文章索引…';
+      input!.disabled = true;
+      clear!.disabled = true;
+      retry!.hidden = true;
+      try {
+        const response = await fetch(indexUrl);
+        if (!response.ok) throw new Error('Index unavailable');
+        const data: unknown = await response.json();
+        if (!Array.isArray(data)) throw new Error('Invalid index');
+        entries = data as SearchEntry[];
+        input!.disabled = false;
+        clear!.disabled = false;
+        update();
+      } catch {
+        status!.textContent = '文章索引加载失败，请重试。';
+        retry!.hidden = false;
+      }
+    }
+    retry.addEventListener('click', () => { void loadIndex(); });
+    void loadIndex();
   }
 </script>

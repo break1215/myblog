@@ -71,9 +71,41 @@ tags: ["模板", "C++"]
 在这里编写正文。
 ```
 
-必填字段为 `title`、`description`、`pubDate`、`category` 和 `tags`。分类可选 `C++`、`AI`、`计算机基础`、`项目实践`，标签至少填写一项。
+必填字段为 `title`、`description`、`pubDate`、`category` 和 `tags`。分类可选 `C++`、`AI`、`计算机基础`、`其他`，标签至少填写一项。
 
 文章按发布时间倒序展示。同日期文章按 ID 排序。使用二级、三级标题生成目录，代码围栏填写语言名以启用语法高亮。正文图片应填写适当的替代文本。
+
+### 本地可视化编辑
+
+安装依赖后，在 PowerShell 中启用 Keystatic 并启动开发服务。
+
+```powershell
+$env:KEYSTATIC_LOCAL = '1'
+npx astro dev --background
+Remove-Item Env:KEYSTATIC_LOCAL
+```
+
+访问开发服务地址下的 `/keystatic/`。启用时本地站点使用根路径以兼容 Keystatic 路由，生产仍使用 `/myblog/`。如已有后台开发服务，请先用 `npx astro dev stop` 停止，再启动。默认启动不会启用管理界面。
+
+文章仍保存为 `src/content/blog/*.md`。新文章需手动填写独立的 URL 标识，编辑已有文章时请保留该标识。新上传图片保存至 `public/images/blog/<slug>/`，正文使用 `/images/blog/<slug>/图片名`。填写图片替代文本。Astro 会为生产页面添加 `/myblog/` 前缀。
+
+旧文章中的相对图片路径会映射至 `public/images/blog/` 下的对应位置。旧文件不会被删除。若还有旧相对图片，请先把图片复制到对应的 public 位置，编辑时建议把引用改为 `/images/blog/...`，以便 Keystatic 管理图片。
+
+启用后台后，可访问 [本地导出工具](http://localhost:4321/local-content/) 选择单篇或多篇文章。ZIP 内的图片链接会改为相对路径，图片随文章打包。缺失图片会记录在 `export-report.txt`，导出仍会继续。远程图片链接保持原样。
+
+### 图片检查与删除
+
+可以单独检查文章中的本地图片引用。缺失图片不会阻止网站构建。
+
+```powershell
+npm run images:check
+npm run images:refs -- public/images/blog/11/bg.webp
+npm run images:delete -- public/images/blog/11/bg.webp
+```
+
+删除命令默认只检查并预览。确认图片没有被文章引用后，才可在命令末尾添加 `--confirm` 执行删除。存在无法解析的引用时也会停止删除。远程图片不会发起网络请求。
+
+可在编辑器中填写代码块语言。富文本保存可能调整 Markdown 空行等格式，建议查看 Git 差异，尤其留意代码块和图片的位置。确认内容后自行提交并推送至 `main`，由现有工作流发布。
 
 ## GitHub Pages
 

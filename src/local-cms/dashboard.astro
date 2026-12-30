@@ -1,0 +1,19 @@
+---
+import Keystatic from './keystatic-page';
+import { addDashboardLinks } from '../../scripts/lib/keystatic-dashboard.mjs';
+
+export const prerender = false;
+const dashboardScript = '(' + addDashboardLinks.toString() + ')();';
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keystatic</title>
+    <script is:inline set:html={dashboardScript}></script>
+  </head>
+  <body>
+    <Keystatic client:only="react" />
+  </body>
+</html>
